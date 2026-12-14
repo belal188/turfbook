@@ -1,0 +1,1937 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>টার্ফবুক চট্টগ্রাম — টার্ফ বুকিং MVP প্রোটোটাইপ</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Hind Siliguri (বাংলা ফন্ট) এবং Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Hind Siliguri"', '"Inter"', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+</head>
+<body class="bg-emerald-50/60 text-slate-900 font-sans antialiased min-h-screen overflow-x-hidden">
+  <!-- মূল অ্যাপ কনটেইনার (মোবাইল-ফার্স্ট, বড় স্ক্রিনেও পরিচ্ছন্ন কার্ড লেআউট) -->
+  <div id="app" class="max-w-lg mx-auto min-h-screen bg-white shadow-xl shadow-emerald-950/5 flex flex-col">
+    <!-- শীর্ষ হেডার ও রোল সুইচার -->
+    <header class="sticky top-0 z-30 bg-emerald-700 text-white px-4 pt-4 pb-3 rounded-b-2xl shadow-md">
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <!-- ইনলাইন SVG লোগো (ফুটবল/টার্ফ মাঠ) -->
+          <div class="w-10 h-10 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
+            <svg class="w-6 h-6 text-emerald-100" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="5" width="18" height="14" rx="2"></rect>
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <circle cx="12" cy="12" r="2.5"></circle>
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-lg font-bold leading-tight truncate">টার্ফবুক চট্টগ্রাম</h1>
+            <p class="text-xs text-emerald-100 truncate">খালি স্লট দেখুন ও দ্রুত বুক করুন</p>
+          </div>
+        </div>
+        <!-- ডেমো ডেটা রিসেট বাটন -->
+        <button
+          id="resetDemoBtn"
+          type="button"
+          class="px-3 py-2 text-xs font-semibold rounded-xl bg-emerald-800/90 hover:bg-emerald-900 active:scale-95 text-emerald-50 border border-emerald-500/40 transition shrink-0"
+          title="নমুনা ডেটা শুরুতে ফিরিয়ে নিন"
+        >
+          রিসেট ডেমো
+        </button>
+      </div>
+
+      <!-- রোল সুইচার: খেলোয়াড় ভিউ বনাম মালিক ভিউ -->
+      <div class="grid grid-cols-2 gap-1.5 bg-emerald-900/45 p-1 rounded-xl" role="tablist" aria-label="ব্যবহারকারীর ধরন">
+        <button
+          id="rolePlayerBtn"
+          type="button"
+          role="tab"
+          class="py-2.5 px-3 rounded-lg text-sm font-semibold transition"
+        >
+          খেলোয়াড় ভিউ
+        </button>
+        <button
+          id="roleOwnerBtn"
+          type="button"
+          role="tab"
+          class="py-2.5 px-3 rounded-lg text-sm font-semibold transition flex items-center justify-center gap-1.5"
+        >
+          <span>মালিক ভিউ</span>
+          <span id="pendingBadge" class="hidden px-1.5 py-0.5 text-xs font-bold rounded-full bg-amber-400 text-slate-900 leading-none">০</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- মূল কন্টেন্ট এরিয়া -->
+    <main id="mainContent" class="flex-1 px-4 py-4 pb-10 space-y-4"></main>
+
+    <!-- ফুটার -->
+    <footer class="px-4 py-4 border-t border-emerald-100 bg-emerald-50/50 text-center text-xs text-slate-600 rounded-t-2xl">
+      ডেমো প্রোটোটাইপ • সব পরিবর্তন আপনার ব্রাউজারের লোকাল স্টোরেজে সংরক্ষিত থাকে
+    </footer>
+  </div>
+
+  <!-- টোস্ট নোটিফিকেশন বার্তা -->
+  <div
+    id="toastContainer"
+    class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md pointer-events-none flex flex-col gap-2"
+    aria-live="polite"
+  ></div>
+
+  <!-- কাস্টম কনফার্ম ও কারণ লেখার মডাল (alert/confirm ছাড়া) -->
+  <div
+    id="customModal"
+    class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-3"
+    role="dialog"
+    aria-modal="true"
+  >
+    <div class="w-full max-w-md bg-white rounded-2xl p-5 shadow-2xl border border-emerald-100 space-y-4">
+      <div class="space-y-1">
+        <h3 id="modalTitle" class="text-lg font-bold text-slate-900"></h3>
+        <p id="modalMessage" class="text-sm text-slate-600 leading-relaxed"></p>
+      </div>
+      <div id="modalInputWrap" class="hidden space-y-1.5">
+        <label id="modalInputLabel" for="modalInput" class="block text-sm font-semibold text-slate-700"></label>
+        <input
+          id="modalInput"
+          type="text"
+          class="w-full px-3.5 py-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-600 text-sm"
+          placeholder="কারণ লিখুন..."
+        />
+        <p id="modalError" class="hidden text-xs font-medium text-rose-600"></p>
+      </div>
+      <div class="grid grid-cols-2 gap-2.5 pt-1">
+        <button
+          id="modalCancelBtn"
+          type="button"
+          class="py-3 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-sm transition"
+        >
+          ফিরে যান
+        </button>
+        <button
+          id="modalConfirmBtn"
+          type="button"
+          class="py-3 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-sm transition"
+        >
+          নিশ্চিত করুন
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // লোকাল স্টোরেজ কী
+      const STORAGE_KEY = 'turfbook_ctg_mvp_v2';
+
+      // প্রতিদিন বিকেল ৪টা (১৬:০০) থেকে রাত ১১টা (২৩:০০) পর্যন্ত ৬০ মিনিটের ৭টি স্লট
+      // সন্ধ্যা ৬টা (১৮:০০) থেকে পিক আওয়ার শুরু
+      const SLOTS = [
+        { id: '16-17', label: 'বিকেল ৪:০০ – ৫:০০', startHour: 16, isPeak: false },
+        { id: '17-18', label: 'বিকেল ৫:০০ – ৬:০০', startHour: 17, isPeak: false },
+        { id: '18-19', label: 'সন্ধ্যা ৬:০০ – ৭:০০', startHour: 18, isPeak: true },
+        { id: '19-20', label: 'সন্ধ্যা ৭:০০ – ৮:০০', startHour: 19, isPeak: true },
+        { id: '20-21', label: 'রাত ৮:০০ – ৯:০০', startHour: 20, isPeak: true },
+        { id: '21-22', label: 'রাত ৯:০০ – ১০:০০', startHour: 21, isPeak: true },
+        { id: '22-23', label: 'রাত ১০:০০ – ১১:০০', startHour: 22, isPeak: true },
+      ];
+
+      // ইংরেজি অঙ্ককে বাংলা অঙ্কে রূপান্তর করার হেল্পার
+      const BN_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+      function toBn(value) {
+        return String(value).replace(/\d/g, (d) => BN_DIGITS[Number(d)]);
+      }
+
+      // টাকাকে বাংলা ফরম্যাটে দেখানোর হেল্পার
+      function formatTk(amount) {
+        const num = Math.max(0, Math.round(Number(amount) || 0));
+        return toBn(num.toLocaleString('en-US')) + ' টাকা';
+      }
+
+      // আজকের তারিখ YYYY-MM-DD ফরম্যাটে বের করা (স্থানীয় সময় অনুযায়ী)
+      function getDateStr(offsetDays = 0) {
+        const d = new Date();
+        d.setDate(d.getDate() + offsetDays);
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      }
+
+      // YYYY-MM-DD তারিখকে বাংলায় সুন্দর করে দেখানো
+      function formatDateBn(dateStr) {
+        if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return toBn(dateStr || '');
+        const months = [
+          'জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন',
+          'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'
+        ];
+        const parts = dateStr.split('-');
+        const year = toBn(parts[0]);
+        const month = months[Number(parts[1]) - 1] || '';
+        const day = toBn(Number(parts[2]));
+        if (dateStr === getDateStr(0)) return `আজ, ${day} ${month}`;
+        if (dateStr === getDateStr(1)) return `আগামীকাল, ${day} ${month}`;
+        return `${day} ${month}, ${year}`;
+      }
+
+      // ৭ দিনের তালিকা (আজ থেকে শুরু করে টানা ৭ দিন) তৈরি করা
+      function getNext7Days() {
+        const shortDays = ['রবি', 'সোম', 'মঙ্গল', 'বুধ', 'বৃহঃ', 'শুক্র', 'শনি'];
+        const months = ['জানু', 'ফেব্রু', 'মার্চ', 'এপ্রি', 'মে', 'জুন', 'জুলাই', 'আগ', 'সেপ্টে', 'অক্টো', 'নভে', 'ডিসে'];
+        const list = [];
+        for (let i = 0; i < 7; i += 1) {
+          const d = new Date();
+          d.setDate(d.getDate() + i);
+          const dateStr = getDateStr(i);
+          list.push({
+            offset: i,
+            dateStr,
+            dayName: i === 0 ? 'আজ' : i === 1 ? 'আগামীকাল' : shortDays[d.getDay()],
+            dayMonth: `${toBn(d.getDate())} ${months[d.getMonth()]}`,
+          });
+        }
+        return list;
+      }
+
+      // HTML স্যানিটাইজেশন (XSS এড়াতে)
+      function esc(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      // প্রারম্ভিক নমুনা ডেটা (চট্টগ্রামের ৩টি এলাকার ৪টি কাল্পনিক টার্ফ)
+      function createInitialState() {
+        const today = getDateStr(0);
+        const tomorrow = getDateStr(1);
+
+        return {
+          turfs: [
+            {
+              id: 'turf-1',
+              name: 'সবুজ সাগর টার্ফ এরিনা',
+              area: 'হালিশহর',
+              sports: ['ফুটবল', 'ক্রিকেট'],
+              size: '৭-এ-সাইড',
+              offPeakRate: 1400,
+              peakRate: 2000,
+              advancePercent: 25,
+              facilities: ['ফ্লাডলাইট', 'ওয়াশরুম', 'পার্কিং'],
+              address: 'ব্লক-জি, রোড-৪, বড়পোল সংলগ্ন, হালিশহর, চট্টগ্রাম',
+              phone: '০১৭১১-০০২২১১',
+              rules: 'খেলার অন্তত ৩ ঘণ্টা আগে জানালে স্লট পরিবর্তন করা যাবে। ভারী বৃষ্টিতে মাঠ অনুপযোগী হলে বিকল্প তারিখ বা অগ্রিম সমন্বয় করা হবে।',
+              closedDates: [],
+            },
+            {
+              id: 'turf-2',
+              name: 'কর্ণফুলী স্পোর্টস জোন',
+              area: 'আগ্রাবাদ',
+              sports: ['ফুটবল', 'ব্যাডমিন্টন'],
+              size: '৫-এ-সাইড',
+              offPeakRate: 1200,
+              peakRate: 1800,
+              advancePercent: 25,
+              facilities: ['ফ্লাডলাইট', 'ওয়াশরুম', 'পার্কিং'],
+              address: 'সিডিএ আবাসিক এলাকা, রোড-২, আগ্রাবাদ, চট্টগ্রাম',
+              phone: '০১৮১২-৩৩৪৪৫৫',
+              rules: 'টার্ফে ধাতব স্টাডযুক্ত বুট নিষিদ্ধ। নির্ধারিত সময়ের ৪ ঘণ্টা আগে বাতিল করলে পরবর্তী বুকিংয়ে অগ্রিম সমন্বয়যোগ্য।',
+              closedDates: [],
+            },
+            {
+              id: 'turf-3',
+              name: 'পাহাড়িকা মিনি স্টেডিয়াম',
+              area: 'নাসিরাবাদ',
+              sports: ['ফুটবল', 'ক্রিকেট'],
+              size: '৭-এ-সাইড',
+              offPeakRate: 1500,
+              peakRate: 2200,
+              advancePercent: 25,
+              facilities: ['ফ্লাডলাইট', 'ওয়াশরুম', 'পার্কিং'],
+              address: 'নাসিরাবাদ হাউজিং সোসাইটি, রোড-৭, চট্টগ্রাম',
+              phone: '০১৯১৩-৬৬৭৭৮৮',
+              rules: 'বুকিং নিশ্চিতের পর দেরি করে এলে অতিরিক্ত সময় দেওয়া হবে না। প্রাকৃতিক দুর্যোগ বা বজ্রপাতে খেলা স্থগিত থাকলে নতুন স্লট দেওয়া হবে।',
+              closedDates: [],
+            },
+            {
+              id: 'turf-4',
+              name: 'বে-ভিউ শাটল ও টার্ফ কোর্ট',
+              area: 'হালিশহর',
+              sports: ['ব্যাডমিন্টন', 'ফুটবল'],
+              size: '৫-এ-সাইড',
+              offPeakRate: 1000,
+              peakRate: 1500,
+              advancePercent: 25,
+              facilities: ['ফ্লাডলাইট', 'ওয়াশরুম'],
+              address: 'আর্টিলারি রোড, কে-ব্লক মোড়, হালিশহর, চট্টগ্রাম',
+              phone: '০১৬১৪-৯৯০০১১',
+              rules: 'ইনডোর ও টার্ফ অংশে পরিষ্কার স্পোর্টস জুতা ব্যবহার বাধ্যতামূলক। বৃষ্টির কারণে খেলা বন্ধ হলে মালিকের সাথে কথা বলে সময় বদলানো যাবে।',
+              closedDates: [],
+            },
+          ],
+          // স্লট স্ট্যাটাস ম্যাপ: কী = `${turfId}|${date}|${slotId}`
+          // মান = 'খালি' | 'অপেক্ষমাণ' | 'বুকড' | 'অফলাইন বুকড'
+          slotStatuses: {
+            [`turf-1|${today}|19-20`]: 'বুকড',
+            [`turf-1|${today}|20-21`]: 'অপেক্ষমাণ',
+            [`turf-1|${today}|21-22`]: 'অফলাইন বুকড',
+            [`turf-2|${today}|18-19`]: 'অফলাইন বুকড',
+            [`turf-3|${today}|20-21`]: 'বুকড',
+            [`turf-4|${tomorrow}|19-20`]: 'অফলাইন বুকড',
+          },
+          // বুকিং রেকর্ড তালিকা
+          bookings: [
+            {
+              code: 'TB-১০৪১',
+              turfId: 'turf-1',
+              date: today,
+              slotId: '19-20',
+              slotLabel: 'সন্ধ্যা ৭:০০ – ৮:০০',
+              totalFare: 2000,
+              advanceAmount: 500,
+              advancePercent: 25,
+              playerName: 'তানভীর আহমেদ',
+              playerPhone: '০১৭১৫-২২৩৩৪৪',
+              trxId: 'BKS9X41LM',
+              status: 'নিশ্চিত',
+              cancelReason: '',
+              createdAt: 'আজ সন্ধ্যায় যাচাইকৃত',
+            },
+            {
+              code: 'TB-১০৪২',
+              turfId: 'turf-1',
+              date: today,
+              slotId: '20-21',
+              slotLabel: 'রাত ৮:০০ – ৯:০০',
+              totalFare: 2000,
+              advanceAmount: 500,
+              advancePercent: 25,
+              playerName: 'সাকিবুল হাসান',
+              playerPhone: '০১৮১৯-৫৫৬৬৭৭',
+              trxId: 'NGD7P82QA',
+              status: 'যাচাই চলছে',
+              cancelReason: '',
+              createdAt: 'কিছুক্ষণ আগে জমা হয়েছে',
+            },
+            {
+              code: 'TB-১০৪৩',
+              turfId: 'turf-3',
+              date: today,
+              slotId: '20-21',
+              slotLabel: 'রাত ৮:০০ – ৯:০০',
+              totalFare: 2200,
+              advanceAmount: 550,
+              advancePercent: 25,
+              playerName: 'রাফিউল করিম',
+              playerPhone: '০১৯১১-৮৮৯৯০০',
+              trxId: 'BKS3K19TR',
+              status: 'নিশ্চিত',
+              cancelReason: '',
+              createdAt: 'আজ দুপুরে যাচাইকৃত',
+            },
+          ],
+          nextBookingNumber: 1044,
+        };
+      }
+
+      // localStorage থেকে নিরাপদভাবে ডেটা লোড করা
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return createInitialState();
+          const parsed = JSON.parse(raw);
+          if (!parsed || !Array.isArray(parsed.turfs) || !parsed.slotStatuses || !Array.isArray(parsed.bookings)) {
+            return createInitialState();
+          }
+          return parsed;
+        } catch (err) {
+          return createInitialState();
+        }
+      }
+
+      // localStorage-এ ডেটা সংরক্ষণ করা
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {
+          showToast('ব্রাউজারে ডেটা সংরক্ষণ করতে সমস্যা হয়েছে।', 'error');
+        }
+      }
+
+      // অ্যাপের মূল ডেটা ও UI স্টেট
+      let state = loadState();
+      const ui = {
+        role: 'player', // 'player' | 'owner'
+        playerScreen: 'list', // 'list' | 'detail' | 'booking' | 'receipt' | 'finder'
+        ownerTab: 'requests', // 'requests' | 'board' | 'settings'
+        filterArea: 'সব এলাকা',
+        filterSport: 'সব খেলা',
+        selectedTurfId: state.turfs[0]?.id || 'turf-1',
+        selectedDate: getDateStr(0),
+        selectedSlotId: null,
+        finderDate: getDateStr(0),
+        finderSlotId: '20-21',
+        finderArea: 'সব এলাকা',
+        finderSport: 'সব খেলা',
+        ownerTurfId: state.turfs[0]?.id || 'turf-1',
+        ownerDate: getDateStr(0),
+        receiptSearch: '',
+        lastCreatedCode: '',
+      };
+
+      // DOM রেফারেন্স
+      const mainContent = document.getElementById('mainContent');
+      const rolePlayerBtn = document.getElementById('rolePlayerBtn');
+      const roleOwnerBtn = document.getElementById('roleOwnerBtn');
+      const pendingBadge = document.getElementById('pendingBadge');
+      const resetDemoBtn = document.getElementById('resetDemoBtn');
+      const toastContainer = document.getElementById('toastContainer');
+
+      // মডাল রেফারেন্স
+      const customModal = document.getElementById('customModal');
+      const modalTitle = document.getElementById('modalTitle');
+      const modalMessage = document.getElementById('modalMessage');
+      const modalInputWrap = document.getElementById('modalInputWrap');
+      const modalInputLabel = document.getElementById('modalInputLabel');
+      const modalInput = document.getElementById('modalInput');
+      const modalError = document.getElementById('modalError');
+      const modalCancelBtn = document.getElementById('modalCancelBtn');
+      const modalConfirmBtn = document.getElementById('modalConfirmBtn');
+      let modalResolveCallback = null;
+
+      // কাস্টম মডাল খোলার ফাংশন
+      function openModal({ title, message, confirmText = 'নিশ্চিত করুন', cancelText = 'ফিরে যান', danger = false, requireInput = false, inputLabel = '', inputPlaceholder = '' }) {
+        return new Promise((resolve) => {
+          modalTitle.textContent = title;
+          modalMessage.textContent = message;
+          modalConfirmBtn.textContent = confirmText;
+          modalCancelBtn.textContent = cancelText;
+          modalConfirmBtn.className = danger
+            ? 'py-3 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-sm transition'
+            : 'py-3 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-sm transition';
+
+          if (requireInput) {
+            modalInputWrap.classList.remove('hidden');
+            modalInputLabel.textContent = inputLabel;
+            modalInput.placeholder = inputPlaceholder;
+            modalInput.value = '';
+            modalError.classList.add('hidden');
+          } else {
+            modalInputWrap.classList.add('hidden');
+          }
+
+          customModal.classList.remove('hidden');
+          if (requireInput) {
+            setTimeout(() => modalInput.focus(), 50);
+          }
+
+          modalResolveCallback = (confirmed) => {
+            if (confirmed && requireInput) {
+              const val = modalInput.value.trim();
+              if (!val) {
+                modalError.textContent = 'অনুগ্রহ করে বাতিলের কারণ লিখুন।';
+                modalError.classList.remove('hidden');
+                return;
+              }
+              customModal.classList.add('hidden');
+              resolve({ confirmed: true, value: val });
+              return;
+            }
+            customModal.classList.add('hidden');
+            resolve({ confirmed, value: modalInput.value.trim() });
+          };
+        });
+      }
+
+      modalCancelBtn.addEventListener('click', () => {
+        if (modalResolveCallback) modalResolveCallback(false);
+      });
+      modalConfirmBtn.addEventListener('click', () => {
+        if (modalResolveCallback) modalResolveCallback(true);
+      });
+
+      // টোস্ট মেসেজ দেখানোর ফাংশন
+      function showToast(message, type = 'success') {
+        const el = document.createElement('div');
+        const palette =
+          type === 'error'
+            ? 'bg-rose-700 text-white border-rose-500'
+            : type === 'warning'
+              ? 'bg-amber-500 text-slate-950 border-amber-300'
+              : 'bg-emerald-900 text-white border-emerald-600';
+        el.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-lg text-sm font-semibold text-center transition ${palette}`;
+        el.textContent = message;
+        toastContainer.appendChild(el);
+        setTimeout(() => {
+          el.remove();
+        }, 3200);
+      }
+
+      // স্লট কী তৈরি
+      function slotKey(turfId, date, slotId) {
+        return `${turfId}|${date}|${slotId}`;
+      }
+
+      // টার্ফ খোঁজা
+      function getTurfById(turfId) {
+        return state.turfs.find((t) => t.id === turfId) || state.turfs[0];
+      }
+
+      // নির্দিষ্ট তারিখে টার্ফ বন্ধ কি না
+      function isTurfClosedOnDate(turf, dateStr) {
+        return Array.isArray(turf.closedDates) && turf.closedDates.includes(dateStr);
+      }
+
+      // স্লটের বর্তমান অবস্থা পাওয়া ('খালি' | 'অপেক্ষমাণ' | 'বুকড' | 'অফলাইন বুকড')
+      // কনফার্মড ('নিশ্চিত') বুকিং থাকলে স্বয়ংক্রিয়ভাবে 'বুকড' হিসেবে গণ্য হয়
+      function getSlotStatus(turfId, dateStr, slotId) {
+        const hasConfirmedBooking = state.bookings.some(
+          (b) => b.turfId === turfId && b.date === dateStr && b.slotId === slotId && b.status === 'নিশ্চিত'
+        );
+        if (hasConfirmedBooking) return 'বুকড';
+        return state.slotStatuses[slotKey(turfId, dateStr, slotId)] || 'খালি';
+      }
+
+      // নির্দিষ্ট টার্ফ ও তারিখে কয়টি স্লট খালি আছে
+      function countAvailableSlots(turf, dateStr) {
+        if (isTurfClosedOnDate(turf, dateStr)) return 0;
+        return SLOTS.filter((slot) => getSlotStatus(turf.id, dateStr, slot.id) === 'খালি').length;
+      }
+
+      // স্লটের মোট ভাড়া ও অগ্রিম জমার হিসাব
+      function calculateSlotFare(turf, slot) {
+        const totalFare = Number(slot.isPeak ? turf.peakRate : turf.offPeakRate) || 0;
+        const advancePercent = Number(turf.advancePercent) || 25;
+        const advanceAmount = Math.round((totalFare * advancePercent) / 100);
+        return { totalFare, advancePercent, advanceAmount };
+      }
+
+      // স্লটের অবস্থা অনুযায়ী রঙ ও স্টাইল
+      function getSlotStyle(status) {
+        if (status === 'খালি') {
+          return {
+            card: 'bg-emerald-50/70 hover:bg-emerald-100 border-emerald-300 text-emerald-950 cursor-pointer',
+            badge: 'bg-emerald-600 text-white',
+          };
+        }
+        if (status === 'অপেক্ষমাণ') {
+          return {
+            card: 'bg-amber-50 border-amber-300 text-amber-950 cursor-not-allowed',
+            badge: 'bg-amber-400 text-slate-950',
+          };
+        }
+        if (status === 'বুকড') {
+          return {
+            card: 'bg-rose-50 border-rose-200 text-rose-900 cursor-not-allowed',
+            badge: 'bg-rose-600 text-white',
+          };
+        }
+        return {
+          card: 'bg-slate-100 border-slate-300 text-slate-700',
+          badge: 'bg-slate-600 text-white',
+        };
+      }
+
+      // শীর্ষ হেডারের রোল সুইচার ও অপেক্ষমাণ ব্যাজ আপডেট
+      function updateHeaderUI() {
+        const isPlayer = ui.role === 'player';
+        rolePlayerBtn.className = isPlayer
+          ? 'py-2.5 px-3 rounded-lg text-sm font-semibold transition bg-white text-emerald-900 shadow-sm'
+          : 'py-2.5 px-3 rounded-lg text-sm font-semibold transition text-emerald-100 hover:bg-emerald-800/60';
+        roleOwnerBtn.className = !isPlayer
+          ? 'py-2.5 px-3 rounded-lg text-sm font-semibold transition flex items-center justify-center gap-1.5 bg-white text-emerald-900 shadow-sm'
+          : 'py-2.5 px-3 rounded-lg text-sm font-semibold transition flex items-center justify-center gap-1.5 text-emerald-100 hover:bg-emerald-800/60';
+
+        const pendingCount = state.bookings.filter((b) => b.status === 'যাচাই চলছে').length;
+        if (pendingCount > 0) {
+          pendingBadge.textContent = toBn(pendingCount);
+          pendingBadge.classList.remove('hidden');
+        } else {
+          pendingBadge.classList.add('hidden');
+        }
+      }
+
+      // খেলোয়াড় ভিউয়ের স্ক্রিন নেভিগেশন বার (৭ দিনের শিডিউল ও "কখন কোন টার্ফ ফ্রি" অপশনসহ)
+      function renderPlayerNav() {
+        const items = [
+          { id: 'list', label: '৭ দিনের শিডিউল' },
+          { id: 'finder', label: 'কোন টার্ফ ফ্রি' },
+          { id: 'detail', label: 'স্লট বাছাই' },
+          { id: 'booking', label: 'বুকিং ফর্ম' },
+          { id: 'receipt', label: 'রসিদ' },
+        ];
+        return `
+          <nav class="grid grid-cols-5 gap-1 bg-emerald-50 p-1 rounded-xl border border-emerald-200" aria-label="খেলোয়াড় স্ক্রিন">
+            ${items
+              .map((item) => {
+                const active = ui.playerScreen === item.id;
+                return `
+                  <button
+                    type="button"
+                    data-player-nav="${item.id}"
+                    class="py-2 px-1 rounded-lg text-[10px] sm:text-xs font-semibold leading-tight transition ${
+                      active
+                        ? 'bg-emerald-700 text-white shadow-sm'
+                        : 'text-emerald-900 hover:bg-emerald-100'
+                    }"
+                  >
+                    ${esc(item.label)}
+                  </button>
+                `;
+              })
+              .join('')}
+          </nav>
+        `;
+      }
+
+      // ৭ দিনের হরাইজন্টাল দিন বাছাই বার
+      function renderSevenDayStrip(activeDateStr, attrName) {
+        const days = getNext7Days();
+        return `
+          <div class="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="৭ দিনের তারিখ বাছাই">
+            ${days
+              .map((d) => {
+                const isSelected = d.dateStr === activeDateStr;
+                return `
+                  <button
+                    type="button"
+                    ${attrName}="${esc(d.dateStr)}"
+                    class="px-3 py-2 rounded-xl border text-center shrink-0 transition ${
+                      isSelected
+                        ? 'bg-emerald-700 text-white border-emerald-700 shadow-sm'
+                        : 'bg-white text-slate-800 border-emerald-200 hover:bg-emerald-50'
+                    }"
+                  >
+                    <p class="text-[11px] font-bold leading-tight">${esc(d.dayName)}</p>
+                    <p class="text-xs font-semibold mt-0.5 opacity-90">${esc(d.dayMonth)}</p>
+                  </button>
+                `;
+              })
+              .join('')}
+          </div>
+        `;
+      }
+
+      // ১. খেলোয়াড় স্ক্রিন: ৭ দিনের শিডিউল ও টার্ফ তালিকা
+      function renderPlayerList() {
+        const areas = ['সব এলাকা', 'হালিশহর', 'আগ্রাবাদ', 'নাসিরাবাদ'];
+        const sports = ['সব খেলা', 'ফুটবল', 'ক্রিকেট', 'ব্যাডমিন্টন'];
+        const days = getNext7Days();
+
+        // নির্বাচিত দিন যেন ৭ দিনের মধ্যেই থাকে
+        if (!days.some((d) => d.dateStr === ui.selectedDate)) {
+          ui.selectedDate = days[0].dateStr;
+        }
+
+        const filtered = state.turfs.filter((t) => {
+          const areaOk = ui.filterArea === 'সব এলাকা' || t.area === ui.filterArea;
+          const sportOk = ui.filterSport === 'সব খেলা' || t.sports.includes(ui.filterSport);
+          return areaOk && sportOk;
+        });
+
+        return `
+          ${renderPlayerNav()}
+
+          <!-- নির্দিষ্ট তারিখ ও সময়ে কোন টার্ফ ফ্রি আছে তা দেখার দ্রুত শর্টকাট কার্ড -->
+          <section class="bg-gradient-to-r from-emerald-700 to-emerald-600 text-white rounded-2xl p-3.5 shadow-sm flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <p class="text-xs font-semibold text-emerald-100">নির্দিষ্ট তারিখ ও সময়ের মাঠ খুঁজছেন?</p>
+              <p class="text-sm font-bold leading-snug">কোন টার্ফ এই মুহূর্তে ফ্রি আছে দেখুন</p>
+            </div>
+            <button
+              type="button"
+              data-player-nav="finder"
+              class="px-3.5 py-2.5 rounded-xl bg-white text-emerald-800 hover:bg-emerald-50 text-xs font-bold shrink-0 shadow-sm transition"
+            >
+              ফ্রি টার্ফ খুঁজুন
+            </button>
+          </section>
+
+          <!-- ৭ দিনের শিডিউল বার ও ফিল্টার -->
+          <section class="bg-emerald-50/70 border border-emerald-200/80 rounded-2xl p-3.5 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-emerald-950">৭ দিনের শিডিউল (${formatDateBn(ui.selectedDate)})</span>
+              <span class="text-[11px] font-semibold text-emerald-800">আজ থেকে ৭ দিন</span>
+            </div>
+
+            ${renderSevenDayStrip(ui.selectedDate, 'data-list-date')}
+
+            <div class="grid grid-cols-2 gap-2.5 pt-1">
+              <div>
+                <label for="filterAreaSelect" class="block text-xs font-semibold text-emerald-950 mb-1">এলাকা বাছাই</label>
+                <select id="filterAreaSelect" class="w-full px-3 py-2.5 rounded-xl bg-white border border-emerald-200 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-600">
+                  ${areas.map((a) => `<option value="${esc(a)}" ${ui.filterArea === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label for="filterSportSelect" class="block text-xs font-semibold text-emerald-950 mb-1">খেলার ধরন</label>
+                <select id="filterSportSelect" class="w-full px-3 py-2.5 rounded-xl bg-white border border-emerald-200 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-600">
+                  ${sports.map((s) => `<option value="${esc(s)}" ${ui.filterSport === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+            <p class="text-xs text-emerald-900">
+              মোট <span class="font-bold">${toBn(filtered.length)}</span>টি টার্ফ • নির্বাচিত দিনে খালি স্লট দেখানো হচ্ছে
+            </p>
+          </section>
+
+          <!-- টার্ফ কার্ড ও ৭ দিনের স্লট প্রিভিউ -->
+          <section class="space-y-3">
+            ${
+              filtered.length === 0
+                ? `
+                  <div class="text-center py-10 px-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-2">
+                    <p class="text-base font-bold text-slate-800">এই ফিল্টারে কোনো টার্ফ পাওয়া যায়নি</p>
+                    <p class="text-sm text-slate-600">অন্য এলাকা বা খেলার ধরন বেছে আবার চেষ্টা করুন।</p>
+                  </div>
+                `
+                : filtered
+                    .map((turf) => {
+                      const avail = countAvailableSlots(turf, ui.selectedDate);
+                      const closedDay = isTurfClosedOnDate(turf, ui.selectedDate);
+                      const minFare = Math.min(Number(turf.offPeakRate), Number(turf.peakRate));
+
+                      // পুরো ৭ দিনের সারসংক্ষেপ ব্যাজ
+                      const weekFreeTotal = days.reduce((sum, d) => sum + countAvailableSlots(turf, d.dateStr), 0);
+
+                      return `
+                        <article class="bg-white border border-emerald-200 rounded-2xl p-4 shadow-sm space-y-3">
+                          <div class="flex items-start justify-between gap-2">
+                            <div class="min-w-0">
+                              <h2 class="text-base font-bold text-slate-900 leading-snug">${esc(turf.name)}</h2>
+                              <p class="text-xs font-medium text-emerald-800 mt-0.5">${esc(turf.area)}, চট্টগ্রাম • ${esc(turf.size)}</p>
+                            </div>
+                            <span class="px-2.5 py-1 rounded-full text-xs font-bold shrink-0 ${
+                              closedDay
+                                ? 'bg-rose-100 text-rose-800'
+                                : avail > 0
+                                  ? 'bg-emerald-100 text-emerald-900'
+                                  : 'bg-slate-200 text-slate-700'
+                            }">
+                              ${closedDay ? 'বন্ধ' : `খালি: ${toBn(avail)}টি`}
+                            </span>
+                          </div>
+
+                          <!-- নির্বাচিত দিনের স্লটগুলো সরাসরি ট্যাপ করে বুক করার দ্রুত সারসংক্ষেপ -->
+                          ${
+                            closedDay
+                              ? `<p class="text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">এই তারিখে টার্ফ বন্ধ রয়েছে।</p>`
+                              : `
+                                <div class="space-y-1.5">
+                                  <p class="text-[11px] font-semibold text-slate-600">নির্বাচিত দিনের স্লট (খালি স্লটে ট্যাপ করলে সরাসরি বুকিং ফর্মে যাবেন):</p>
+                                  <div class="flex flex-wrap gap-1.5">
+                                    ${SLOTS.map((slot) => {
+                                      const st = getSlotStatus(turf.id, ui.selectedDate, slot.id);
+                                      const isFree = st === 'খালি';
+                                      const shortTime = slot.label.replace('বিকেল ', '').replace('সন্ধ্যা ', '').replace('রাত ', '').split(' – ')[0];
+                                      return `
+                                        <button
+                                          type="button"
+                                          ${isFree ? `data-quick-book-turf="${esc(turf.id)}" data-quick-book-date="${esc(ui.selectedDate)}" data-quick-book-slot="${esc(slot.id)}"` : 'disabled'}
+                                          class="px-2.5 py-1.5 rounded-lg text-xs font-bold border transition ${
+                                            isFree
+                                              ? 'bg-emerald-50 hover:bg-emerald-600 hover:text-white text-emerald-900 border-emerald-300 cursor-pointer'
+                                              : 'bg-slate-100 text-slate-400 border-slate-200 line-through cursor-not-allowed'
+                                          }"
+                                          title="${esc(slot.label)} — ${esc(st)}"
+                                        >
+                                          ${esc(shortTime)} ${isFree ? '• ফ্রি' : ''}
+                                        </button>
+                                      `;
+                                    }).join('')}
+                                  </div>
+                                </div>
+                              `
+                          }
+
+                          <div class="flex items-center justify-between pt-2 border-t border-slate-100 gap-2">
+                            <div>
+                              <p class="text-[11px] text-slate-500">শুরুর ভাড়া • ৭ দিনে মোট ফ্রি ${toBn(weekFreeTotal)} স্লট</p>
+                              <p class="text-base font-bold text-emerald-800">${formatTk(minFare)}</p>
+                            </div>
+                            <button
+                              type="button"
+                              data-open-turf="${esc(turf.id)}"
+                              class="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 active:scale-95 text-white text-sm font-semibold transition"
+                            >
+                              ৭ দিনের শিডিউল
+                            </button>
+                          </div>
+                        </article>
+                      `;
+                    })
+                    .join('')
+            }
+          </section>
+        `;
+      }
+
+      // নতুন অপশন: নির্দিষ্ট তারিখ ও সময়ে কোন টার্ফ ফ্রি আছে তা দেখার স্ক্রিন ("কখন কোন টার্ফ ফ্রি")
+      function renderPlayerFinder() {
+        const areas = ['সব এলাকা', 'হালিশহর', 'আগ্রাবাদ', 'নাসিরাবাদ'];
+        const sports = ['সব খেলা', 'ফুটবল', 'ক্রিকেট', 'ব্যাডমিন্টন'];
+        const days = getNext7Days();
+        if (!days.some((d) => d.dateStr === ui.finderDate)) {
+          ui.finderDate = days[0].dateStr;
+        }
+        const selectedSlot = SLOTS.find((s) => s.id === ui.finderSlotId) || SLOTS[4];
+
+        const freeTurfs = state.turfs.filter((t) => {
+          const areaOk = ui.finderArea === 'সব এলাকা' || t.area === ui.finderArea;
+          const sportOk = ui.finderSport === 'সব খেলা' || t.sports.includes(ui.finderSport);
+          const closed = isTurfClosedOnDate(t, ui.finderDate);
+          const isFree = !closed && getSlotStatus(t.id, ui.finderDate, selectedSlot.id) === 'খালি';
+          return areaOk && sportOk && isFree;
+        });
+
+        return `
+          ${renderPlayerNav()}
+
+          <section class="bg-emerald-50/80 border border-emerald-200 rounded-2xl p-4 space-y-3.5">
+            <div>
+              <h2 class="text-base font-bold text-emerald-950">কখন কোন টার্ফ ফ্রি আছে?</h2>
+              <p class="text-xs text-slate-600 mt-0.5">৭ দিনের মধ্যে যেকোনো তারিখ ও নির্দিষ্ট সময় বেছে নিন—ওই সময়ে ফ্রি থাকা সব টার্ফ নিচে দেখাবে।</p>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-emerald-950 mb-1.5">১. তারিখ বাছাই করুন (৭ দিন)</label>
+              ${renderSevenDayStrip(ui.finderDate, 'data-finder-date')}
+            </div>
+
+            <div>
+              <label for="finderSlotSelect" class="block text-xs font-bold text-emerald-950 mb-1">২. সময় / স্লট বাছাই করুন</label>
+              <select id="finderSlotSelect" class="w-full px-3 py-2.5 rounded-xl bg-white border border-emerald-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-600">
+                ${SLOTS.map(
+                  (s) =>
+                    `<option value="${esc(s.id)}" ${s.id === selectedSlot.id ? 'selected' : ''}>${esc(s.label)} (${s.isPeak ? 'পিক' : 'অফ-পিক'})</option>`
+                ).join('')}
+              </select>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label for="finderAreaSelect" class="block text-xs font-semibold text-emerald-950 mb-1">এলাকা</label>
+                <select id="finderAreaSelect" class="w-full px-3 py-2 rounded-xl bg-white border border-emerald-200 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-600">
+                  ${areas.map((a) => `<option value="${esc(a)}" ${ui.finderArea === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label for="finderSportSelect" class="block text-xs font-semibold text-emerald-950 mb-1">খেলার ধরন</label>
+                <select id="finderSportSelect" class="w-full px-3 py-2 rounded-xl bg-white border border-emerald-200 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-600">
+                  ${sports.map((s) => `<option value="${esc(s)}" ${ui.finderSport === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+          </section>
+
+          <section class="space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-sm font-bold text-slate-900">
+                ${formatDateBn(ui.finderDate)} • ${esc(selectedSlot.label)}
+              </h3>
+              <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-900">
+                ফ্রি টার্ফ: ${toBn(freeTurfs.length)}টি
+              </span>
+            </div>
+
+            ${
+              freeTurfs.length === 0
+                ? `
+                  <div class="p-6 rounded-2xl bg-slate-50 border border-slate-200 text-center space-y-2">
+                    <p class="text-sm font-bold text-slate-800">এই তারিখ ও সময়ে কোনো ফ্রি টার্ফ পাওয়া যায়নি</p>
+                    <p class="text-xs text-slate-600">অন্য কোনো স্লট, তারিখ বা এলাকা বেছে দেখুন।</p>
+                  </div>
+                `
+                : freeTurfs
+                    .map((turf) => {
+                      const { totalFare, advanceAmount } = calculateSlotFare(turf, selectedSlot);
+                      return `
+                        <article class="bg-white border-2 border-emerald-200 rounded-2xl p-4 shadow-sm space-y-3">
+                          <div class="flex items-start justify-between gap-2">
+                            <div>
+                              <h4 class="text-base font-bold text-slate-900">${esc(turf.name)}</h4>
+                              <p class="text-xs font-semibold text-emerald-800">${esc(turf.area)} • ${esc(turf.size)} • ${esc(turf.sports.join(', '))}</p>
+                            </div>
+                            <span class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold shrink-0">
+                              ফ্রি আছে
+                            </span>
+                          </div>
+
+                          <div class="flex items-center justify-between pt-2 border-t border-slate-100 gap-2">
+                            <div>
+                              <p class="text-xs text-slate-600">স্লট ভাড়া: <span class="font-bold text-slate-900">${formatTk(totalFare)}</span></p>
+                              <p class="text-[11px] font-semibold text-emerald-800">অগ্রিম: ${formatTk(advanceAmount)}</p>
+                            </div>
+                            <button
+                              type="button"
+                              data-quick-book-turf="${esc(turf.id)}"
+                              data-quick-book-date="${esc(ui.finderDate)}"
+                              data-quick-book-slot="${esc(selectedSlot.id)}"
+                              class="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 active:scale-95 text-white text-sm font-bold transition shrink-0"
+                            >
+                              এখনই বুক করুন
+                            </button>
+                          </div>
+                        </article>
+                      `;
+                    })
+                    .join('')
+            }
+          </section>
+        `;
+      }
+
+      // ২. খেলোয়াড় স্ক্রিন: ৭ দিনের শিডিউল ও লাইভ স্লট বাছাই
+      function renderPlayerDetail() {
+        const turf = getTurfById(ui.selectedTurfId);
+        const days = getNext7Days();
+        if (!days.some((d) => d.dateStr === ui.selectedDate)) {
+          ui.selectedDate = days[0].dateStr;
+        }
+        const closed = isTurfClosedOnDate(turf, ui.selectedDate);
+
+        return `
+          ${renderPlayerNav()}
+
+          <!-- টার্ফের মূল তথ্য কার্ড -->
+          <section class="bg-white border border-emerald-200 rounded-2xl p-4 shadow-sm space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <h2 class="text-lg font-bold text-slate-900">${esc(turf.name)}</h2>
+                <p class="text-xs font-semibold text-emerald-800">${esc(turf.area)} • ${esc(turf.size)} • ${esc(turf.sports.join(', '))}</p>
+              </div>
+              <button
+                type="button"
+                data-player-nav="list"
+                class="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-900 text-xs font-semibold shrink-0"
+              >
+                সব টার্ফ
+              </button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div class="p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200">
+                <p class="text-[11px] text-slate-600">অফ-পিক (বিকেল ৪টা–৬টা)</p>
+                <p class="text-sm font-bold text-emerald-900">${formatTk(turf.offPeakRate)}</p>
+              </div>
+              <div class="p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200">
+                <p class="text-[11px] text-slate-600">পিক আওয়ার (সন্ধ্যা ৬টা–রাত ১১টা)</p>
+                <p class="text-sm font-bold text-emerald-900">${formatTk(turf.peakRate)}</p>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap gap-1.5">
+              ${turf.facilities
+                .map((f) => `<span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-medium">${esc(f)}</span>`)
+                .join('')}
+              <span class="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold">
+                অগ্রিম জমা: ${toBn(turf.advancePercent)}%
+              </span>
+            </div>
+
+            <div class="text-xs text-slate-700 space-y-1 pt-2 border-t border-slate-100 leading-relaxed">
+              <p><span class="font-semibold text-slate-900">ঠিকানা:</span> ${esc(turf.address)}</p>
+              <p><span class="font-semibold text-slate-900">যোগাযোগ:</span> ${esc(turf.phone)}</p>
+              <p><span class="font-semibold text-slate-900">বৃষ্টি ও বাতিলের নিয়ম:</span> ${esc(turf.rules)}</p>
+            </div>
+          </section>
+
+          <!-- ৭ দিনের শিডিউল স্ট্রিপ ও নির্বাচিত দিনের স্লট গ্রিড -->
+          <section class="bg-white border border-emerald-200 rounded-2xl p-4 shadow-sm space-y-3">
+            <div class="space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-sm font-bold text-slate-900">৭ দিনের শিডিউল বাছাই</span>
+                <span class="text-xs font-semibold text-emerald-800">${formatDateBn(ui.selectedDate)}</span>
+              </div>
+              ${renderSevenDayStrip(ui.selectedDate, 'data-detail-date')}
+            </div>
+
+            <!-- রঙের নির্দেশিকা -->
+            <div class="flex flex-wrap gap-2 text-[11px] font-semibold pt-1">
+              <span class="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-900 border border-emerald-300">খালি</span>
+              <span class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-300">অপেক্ষমাণ</span>
+              <span class="px-2 py-0.5 rounded-md bg-rose-100 text-rose-900 border border-rose-300">বুকড (ফিলাপ)</span>
+              <span class="px-2 py-0.5 rounded-md bg-slate-200 text-slate-800 border border-slate-300">অফলাইন বুকড</span>
+            </div>
+
+            ${
+              closed
+                ? `
+                  <div class="p-4 rounded-xl bg-rose-50 border border-rose-200 text-center space-y-1">
+                    <p class="text-sm font-bold text-rose-800">এই তারিখে টার্ফের বুকিং বন্ধ রয়েছে</p>
+                    <p class="text-xs text-rose-700">উপরের ৭ দিনের বার থেকে অন্য একটি দিন বেছে নিন।</p>
+                  </div>
+                `
+                : `
+                  <div class="grid grid-cols-1 gap-2.5">
+                    ${SLOTS.map((slot) => {
+                      const status = getSlotStatus(turf.id, ui.selectedDate, slot.id);
+                      const style = getSlotStyle(status);
+                      const { totalFare } = calculateSlotFare(turf, slot);
+                      const clickable = status === 'খালি';
+                      return `
+                        <button
+                          type="button"
+                          ${clickable ? `data-pick-slot="${esc(slot.id)}"` : 'disabled'}
+                          class="w-full p-3.5 rounded-xl border-2 flex items-center justify-between gap-2 text-left transition ${style.card}"
+                        >
+                          <div>
+                            <p class="text-sm font-bold">${esc(slot.label)}</p>
+                            <p class="text-xs opacity-80">
+                              ${slot.isPeak ? 'পিক আওয়ার' : 'অফ-পিক'} • ${formatTk(totalFare)}
+                            </p>
+                          </div>
+                          <span class="px-2.5 py-1 rounded-lg text-xs font-bold shrink-0 ${style.badge}">
+                            ${esc(status)}
+                          </span>
+                        </button>
+                      `;
+                    }).join('')}
+                  </div>
+                `
+            }
+          </section>
+        `;
+      }
+
+      // ৩. খেলোয়াড় স্ক্রিন: বুকিং ও অগ্রিম ফর্ম
+      function renderPlayerBooking() {
+        const turf = getTurfById(ui.selectedTurfId);
+        const slot = SLOTS.find((s) => s.id === ui.selectedSlotId);
+
+        if (!slot) {
+          return `
+            ${renderPlayerNav()}
+            <section class="bg-slate-50 border border-slate-200 rounded-2xl p-6 text-center space-y-3">
+              <h2 class="text-base font-bold text-slate-900">এখনো কোনো খালি স্লট বাছাই করা হয়নি</h2>
+              <p class="text-sm text-slate-600">বুকিং অনুরোধ জমা দিতে প্রথমে টার্ফের লাইভ স্লট থেকে একটি খালি সময় বেছে নিন।</p>
+              <button
+                type="button"
+                data-player-nav="detail"
+                class="w-full py-3 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold transition"
+              >
+                স্লট নির্বাচন করতে যান
+              </button>
+            </section>
+          `;
+        }
+
+        const currentStatus = getSlotStatus(turf.id, ui.selectedDate, slot.id);
+        const closed = isTurfClosedOnDate(turf, ui.selectedDate);
+        const { totalFare, advancePercent, advanceAmount } = calculateSlotFare(turf, slot);
+
+        return `
+          ${renderPlayerNav()}
+
+          <!-- নির্বাচিত স্লটের সারসংক্ষেপ -->
+          <section class="bg-emerald-50 border border-emerald-300 rounded-2xl p-4 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-base font-bold text-emerald-950">বুকিং সারসংক্ষেপ</h2>
+              <button type="button" data-player-nav="detail" class="text-xs font-semibold text-emerald-800 underline">
+                স্লট বদলান
+              </button>
+            </div>
+            <div class="text-sm text-slate-800 space-y-1">
+              <p><span class="font-semibold">টার্ফ:</span> ${esc(turf.name)} (${esc(turf.area)})</p>
+              <p><span class="font-semibold">তারিখ:</span> ${formatDateBn(ui.selectedDate)}</p>
+              <p><span class="font-semibold">সময়:</span> ${esc(slot.label)}</p>
+            </div>
+            <div class="grid grid-cols-2 gap-2 pt-2 border-t border-emerald-200">
+              <div>
+                <p class="text-xs text-slate-600">মোট ভাড়া</p>
+                <p class="text-base font-bold text-slate-900">${formatTk(totalFare)}</p>
+              </div>
+              <div>
+                <p class="text-xs text-emerald-900">অগ্রিম জমা (${toBn(advancePercent)}%)</p>
+                <p class="text-base font-bold text-emerald-800">${formatTk(advanceAmount)}</p>
+              </div>
+            </div>
+          </section>
+
+          ${
+            closed || currentStatus !== 'খালি'
+              ? `
+                <div class="bg-rose-50 border border-rose-300 rounded-2xl p-4 text-center space-y-2">
+                  <p class="text-sm font-bold text-rose-800">দুঃখিত, এই স্লটটি এখন আর খালি নেই (${esc(closed ? 'বুকিং বন্ধ' : currentStatus)})।</p>
+                  <button type="button" data-player-nav="detail" class="px-4 py-2.5 rounded-xl bg-rose-700 text-white text-sm font-semibold">
+                    অন্য স্লট দেখুন
+                  </button>
+                </div>
+              `
+              : `
+                <form id="bookingForm" novalidate class="bg-white border border-emerald-200 rounded-2xl p-4 shadow-sm space-y-3.5">
+                  <h3 class="text-base font-bold text-slate-900">খেলোয়াড় ও অগ্রিম পেমেন্টের তথ্য</h3>
+
+                  <div>
+                    <label for="playerNameInput" class="block text-sm font-semibold text-slate-800 mb-1">আপনার নাম</label>
+                    <input
+                      id="playerNameInput"
+                      type="text"
+                      placeholder="যেমন: মেহেদী হাসান"
+                      class="w-full px-3.5 py-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-600 text-sm"
+                    />
+                  </div>
+
+                  <div>
+                    <label for="playerPhoneInput" class="block text-sm font-semibold text-slate-800 mb-1">মোবাইল নম্বর</label>
+                    <input
+                      id="playerPhoneInput"
+                      type="tel"
+                      placeholder="যেমন: ০১৭১২-৩৪৫৬৭৮"
+                      class="w-full px-3.5 py-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-600 text-sm"
+                    />
+                  </div>
+
+                  <div>
+                    <label for="trxIdInput" class="block text-sm font-semibold text-slate-800 mb-1">বিকাশ বা নগদ ট্রানজেকশন আইডি</label>
+                    <input
+                      id="trxIdInput"
+                      type="text"
+                      placeholder="যেমন: BKS8M42KP"
+                      class="w-full px-3.5 py-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-600 text-sm uppercase"
+                    />
+                    <p class="text-[11px] text-slate-500 mt-1">
+                      অগ্রিম ${formatTk(advanceAmount)} পাঠানোর পর পাওয়া ট্রানজেকশন আইডি লিখুন (ডেমোতে যেকোনো আইডি দিতে পারেন)।
+                    </p>
+                  </div>
+
+                  <p id="bookingFormError" class="hidden text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2.5"></p>
+
+                  <button
+                    type="submit"
+                    class="w-full py-3.5 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 active:scale-[0.99] text-white text-sm font-bold shadow-sm transition"
+                  >
+                    বুকিং অনুরোধ জমা দিন
+                  </button>
+                </form>
+              `
+          }
+        `;
+      }
+
+      // ৪. খেলোয়াড় স্ক্রিন: বুকিং রসিদ ও স্ট্যাটাস
+      function renderPlayerReceipt() {
+        const query = ui.receiptSearch.trim().toLowerCase();
+        const matches = query
+          ? state.bookings.filter((b) => {
+              const codeMatch = b.code.toLowerCase().includes(query) || toBn(b.code).toLowerCase().includes(query);
+              const phoneNorm = b.playerPhone.replace(/[\s-]/g, '').toLowerCase();
+              const queryNorm = query.replace(/[\s-]/g, '');
+              const phoneMatch = phoneNorm.includes(queryNorm) || toBn(phoneNorm).includes(toBn(queryNorm));
+              return codeMatch || phoneMatch;
+            })
+          : state.bookings.slice(0, 3);
+
+        return `
+          ${renderPlayerNav()}
+
+          <section class="bg-white border border-emerald-200 rounded-2xl p-4 shadow-sm space-y-3">
+            <h2 class="text-base font-bold text-slate-900">বুকিং রসিদ ও স্ট্যাটাস খুঁজুন</h2>
+            <div class="flex gap-2">
+              <input
+                id="receiptSearchInput"
+                type="text"
+                value="${esc(ui.receiptSearch)}"
+                placeholder="বুকিং কোড বা মোবাইল নম্বর লিখুন"
+                class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl border border-emerald-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
+              />
+              <button
+                id="receiptSearchBtn"
+                type="button"
+                class="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold shrink-0"
+              >
+                খুঁজুন
+              </button>
+            </div>
+            ${
+              ui.receiptSearch
+                ? `<button id="receiptClearBtn" type="button" class="text-xs font-semibold text-emerald-800 underline">সব সাম্প্রতিক বুকিং দেখান</button>`
+                : `<p class="text-xs text-slate-500">সাম্প্রতিক বুকিংগুলো নিচে দেখানো হচ্ছে (যেমন: TB-১০৪২ বা ০১৮১৯-৫৫৬৬৭৭)।</p>`
+            }
+          </section>
+
+          <section class="space-y-3">
+            ${
+              matches.length === 0
+                ? `
+                  <div class="p-6 rounded-2xl bg-slate-50 border border-slate-200 text-center space-y-1">
+                    <p class="text-sm font-bold text-slate-800">কোনো বুকিং পাওয়া যায়নি</p>
+                    <p class="text-xs text-slate-600">সঠিক বুকিং কোড অথবা বুকিংয়ে দেওয়া মোবাইল নম্বর দিয়ে আবার চেষ্টা করুন।</p>
+                  </div>
+                `
+                : matches
+                    .map((b) => {
+                      const turf = getTurfById(b.turfId);
+                      const statusClass =
+                        b.status === 'নিশ্চিত'
+                          ? 'bg-emerald-600 text-white'
+                          : b.status === 'বাতিল'
+                            ? 'bg-rose-600 text-white'
+                            : 'bg-amber-400 text-slate-950';
+                      return `
+                        <article class="bg-white border-2 ${
+                          b.code === ui.lastCreatedCode ? 'border-emerald-500' : 'border-emerald-100'
+                        } rounded-2xl p-4 shadow-sm space-y-2.5">
+                          <div class="flex items-center justify-between gap-2">
+                            <div>
+                              <p class="text-[11px] text-slate-500">বুকিং কোড</p>
+                              <p class="text-base font-bold text-slate-900">${esc(b.code)}</p>
+                            </div>
+                            <span class="px-3 py-1 rounded-full text-xs font-bold ${statusClass}">
+                              ${esc(b.status)}
+                            </span>
+                          </div>
+
+                          <div class="text-sm text-slate-800 space-y-1 pt-2 border-t border-slate-100">
+                            <p><span class="font-semibold">টার্ফ:</span> ${esc(turf.name)} (${esc(turf.area)})</p>
+                            <p><span class="font-semibold">তারিখ ও সময়:</span> ${formatDateBn(b.date)} • ${esc(b.slotLabel)}</p>
+                            <p><span class="font-semibold">খেলোয়াড়:</span> ${esc(b.playerName)} (${esc(b.playerPhone)})</p>
+                            <p><span class="font-semibold">ভাড়া ও অগ্রিম:</span> মোট ${formatTk(b.totalFare)} • অগ্রিম ${formatTk(b.advanceAmount)} (${esc(b.trxId)})</p>
+                            <p><span class="font-semibold">ঠিকানা:</span> ${esc(turf.address)}</p>
+                            <p><span class="font-semibold">যোগাযোগ:</span> ${esc(turf.phone)}</p>
+                          </div>
+
+                          ${
+                            b.status === 'বাতিল' && b.cancelReason
+                              ? `
+                                <p class="text-xs font-semibold text-rose-800 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
+                                  বাতিলের কারণ: ${esc(b.cancelReason)}
+                                </p>
+                              `
+                              : ''
+                          }
+                        </article>
+                      `;
+                    })
+                    .join('')
+            }
+          </section>
+        `;
+      }
+
+      // মালিক ভিউয়ের ৩টি ট্যাবের নেভিগেশন বার
+      function renderOwnerNav() {
+        const pendingCount = state.bookings.filter((b) => b.status === 'যাচাই চলছে').length;
+        const tabs = [
+          { id: 'requests', label: `বুকিং যাচাই (${toBn(pendingCount)})` },
+          { id: 'board', label: 'স্লট লক/বোর্ড' },
+          { id: 'settings', label: 'ভাড়া ও সেটিংস' },
+        ];
+        return `
+          <nav class="grid grid-cols-3 gap-1 bg-emerald-50 p-1 rounded-xl border border-emerald-200" aria-label="মালিক ট্যাব">
+            ${tabs
+              .map((tab) => {
+                const active = ui.ownerTab === tab.id;
+                return `
+                  <button
+                    type="button"
+                    data-owner-tab="${tab.id}"
+                    class="py-2.5 px-1.5 rounded-lg text-[11px] sm:text-xs font-semibold leading-tight transition ${
+                      active
+                        ? 'bg-emerald-700 text-white shadow-sm'
+                        : 'text-emerald-900 hover:bg-emerald-100'
+                    }"
+                  >
+                    ${esc(tab.label)}
+                  </button>
+                `;
+              })
+              .join('')}
+          </nav>
+
+          <!-- মালিকের বাড়তি কাজ ও ঝামেলা কমানোর স্পষ্ট বার্তা -->
+          <div class="p-3 rounded-xl bg-emerald-50/90 border border-emerald-200 text-xs text-emerald-950 leading-relaxed">
+            <span class="font-bold">স্বয়ংক্রিয় স্লট সুরক্ষা চালু:</span> খেলোয়াড় বুকিংয়ের টাকা দিয়ে কনফার্ম হলে স্লটটি নিজে থেকেই <span class="font-bold">বুকড (ফিলাপ)</span> হয়ে লক হয়ে যায়। প্রতিদিন আলাদা করে সব স্লট সাজানোর বা বারবার আপডেট করার ঝামেলা নেই।
+          </div>
+        `;
+      }
+
+      // ১. মালিক ট্যাব: বুকিং অনুরোধের তালিকা (প্রধান কাজ — কনফার্ম করলেই স্লট স্বয়ংক্রিয়ভাবে ফিলাপ হবে)
+      function renderOwnerRequests() {
+        const pending = state.bookings.filter((b) => b.status === 'যাচাই চলছে');
+        const processed = state.bookings.filter((b) => b.status !== 'যাচাই চলছে').slice(0, 6);
+
+        return `
+          ${renderOwnerNav()}
+
+          <section class="space-y-3">
+            <h2 class="text-base font-bold text-slate-900">অপেক্ষমাণ বুকিং অনুরোধ (${toBn(pending.length)})</h2>
+            ${
+              pending.length === 0
+                ? `
+                  <div class="p-6 rounded-2xl bg-emerald-50/60 border border-emerald-200 text-center space-y-1">
+                    <p class="text-sm font-bold text-emerald-950">বর্তমানে কোনো অপেক্ষমাণ অনুরোধ নেই</p>
+                    <p class="text-xs text-slate-600">নতুন বুকিং এলে শুধু টাকা/রেফারেন্স মিলিয়ে কনফার্ম করলেই স্লট স্বয়ংক্রিয়ভাবে লক হয়ে যাবে।</p>
+                  </div>
+                `
+                : pending
+                    .map((b) => {
+                      const turf = getTurfById(b.turfId);
+                      return `
+                        <article class="bg-white border-2 border-amber-300 rounded-2xl p-4 shadow-sm space-y-3">
+                          <div class="flex items-start justify-between gap-2">
+                            <div>
+                              <p class="text-xs font-bold text-amber-800">${esc(b.code)} • অপেক্ষমাণ</p>
+                              <h3 class="text-base font-bold text-slate-900">${esc(b.playerName)}</h3>
+                              <p class="text-xs text-slate-600">${esc(b.playerPhone)}</p>
+                            </div>
+                            <span class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-950 text-xs font-bold">
+                              ${esc(b.trxId)}
+                            </span>
+                          </div>
+
+                          <div class="text-sm text-slate-800 space-y-1 pt-2 border-t border-slate-100">
+                            <p><span class="font-semibold">টার্ফ:</span> ${esc(turf.name)}</p>
+                            <p><span class="font-semibold">তারিখ ও সময়:</span> ${formatDateBn(b.date)} • ${esc(b.slotLabel)}</p>
+                            <p><span class="font-semibold">ভাড়া:</span> মোট ${formatTk(b.totalFare)} • অগ্রিম ${formatTk(b.advanceAmount)}</p>
+                          </div>
+
+                          <div class="grid grid-cols-2 gap-2 pt-1">
+                            <button
+                              type="button"
+                              data-approve-booking="${esc(b.code)}"
+                              class="py-3 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold transition"
+                            >
+                              কনফার্ম ও স্লট লক
+                            </button>
+                            <button
+                              type="button"
+                              data-reject-booking="${esc(b.code)}"
+                              class="py-3 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold transition"
+                            >
+                              বাতিল করুন
+                            </button>
+                          </div>
+                        </article>
+                      `;
+                    })
+                    .join('')
+            }
+          </section>
+
+          ${
+            processed.length > 0
+              ? `
+                <section class="space-y-2.5 pt-2">
+                  <h3 class="text-sm font-bold text-slate-700">কনফার্মড ও লক হওয়া বুকিং</h3>
+                  ${processed
+                    .map((b) => {
+                      const turf = getTurfById(b.turfId);
+                      return `
+                        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+                          <div class="min-w-0">
+                            <p class="text-sm font-bold text-slate-900 truncate">${esc(b.code)} • ${esc(b.playerName)}</p>
+                            <p class="text-xs text-slate-600 truncate">${esc(turf.name)} • ${formatDateBn(b.date)} • ${esc(b.slotLabel)}</p>
+                            ${b.cancelReason ? `<p class="text-[11px] text-rose-700 mt-0.5">কারণ: ${esc(b.cancelReason)}</p>` : ''}
+                          </div>
+                          <span class="px-2.5 py-1 rounded-lg text-xs font-bold shrink-0 ${
+                            b.status === 'নিশ্চিত' ? 'bg-emerald-100 text-emerald-900' : 'bg-rose-100 text-rose-800'
+                          }">
+                            ${esc(b.status === 'নিশ্চিত' ? 'বুকড (লক)' : 'বাতিল')}
+                          </span>
+                        </div>
+                      `;
+                    })
+                    .join('')}
+                </section>
+              `
+              : ''
+          }
+        `;
+      }
+
+      // ২. মালিক ট্যাব: স্লট লক/বোর্ড (শুধুমাত্র প্রয়োজন হলে জরুরি অফলাইন লকের জন্য)
+      function renderOwnerBoard() {
+        const turf = getTurfById(ui.ownerTurfId);
+        const closed = isTurfClosedOnDate(turf, ui.ownerDate);
+
+        return `
+          ${renderOwnerNav()}
+
+          <section class="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 space-y-3">
+            <p class="text-xs text-slate-700 leading-relaxed">
+              কনফার্মড বুকিংগুলো স্বয়ংক্রিয়ভাবে লক হয়ে যায়। শুধুমাত্র ফোনে আসা কোনো জরুরি বুকিংয়ের জন্য প্রয়োজন হলে এখান থেকে স্লট লক করতে পারেন।
+            </p>
+            <div>
+              <label for="ownerTurfSelect" class="block text-xs font-semibold text-emerald-950 mb-1">টার্ফ নির্বাচন করুন</label>
+              <select id="ownerTurfSelect" class="w-full px-3 py-2.5 rounded-xl bg-white border border-emerald-200 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-600">
+                ${state.turfs
+                  .map((t) => `<option value="${esc(t.id)}" ${t.id === turf.id ? 'selected' : ''}>${esc(t.name)} (${esc(t.area)})</option>`)
+                  .join('')}
+              </select>
+            </div>
+            <div>
+              <label for="ownerDateInput" class="block text-xs font-semibold text-emerald-950 mb-1">তারিখ নির্বাচন করুন</label>
+              <input
+                id="ownerDateInput"
+                type="date"
+                value="${esc(ui.ownerDate)}"
+                class="w-full px-3 py-2.5 rounded-xl bg-white border border-emerald-200 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-600"
+              />
+            </div>
+          </section>
+
+          <section class="bg-white border border-emerald-200 rounded-2xl p-4 shadow-sm space-y-2.5">
+            <div class="flex items-center justify-between gap-2 pb-1">
+              <h2 class="text-sm font-bold text-slate-900">${formatDateBn(ui.ownerDate)}</h2>
+              ${closed ? `<span class="px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 text-xs font-bold">এই দিন বন্ধ</span>` : ''}
+            </div>
+
+            ${SLOTS.map((slot) => {
+              const status = getSlotStatus(turf.id, ui.ownerDate, slot.id);
+              const style = getSlotStyle(status);
+              const canToggle = status === 'খালি' || status === 'অফলাইন বুকড';
+              return `
+                <button
+                  type="button"
+                  ${canToggle ? `data-owner-toggle-slot="${esc(slot.id)}"` : 'disabled'}
+                  class="w-full p-3.5 rounded-xl border-2 flex items-center justify-between gap-2 text-left transition ${style.card} ${
+                    canToggle ? 'cursor-pointer' : 'opacity-80 cursor-not-allowed'
+                  }"
+                >
+                  <div>
+                    <p class="text-sm font-bold">${esc(slot.label)}</p>
+                    <p class="text-xs opacity-80">
+                      ${
+                        status === 'খালি'
+                          ? 'প্রয়োজন হলে ট্যাপ করে জরুরি লক করুন'
+                          : status === 'অফলাইন বুকড'
+                            ? 'ট্যাপ করলে আবার খালি হবে'
+                            : 'কনফার্মড বুকিংয়ে স্বয়ংক্রিয়ভাবে লকড'
+                      }
+                    </p>
+                  </div>
+                  <span class="px-2.5 py-1 rounded-lg text-xs font-bold shrink-0 ${style.badge}">
+                    ${esc(status)}
+                  </span>
+                </button>
+              `;
+            }).join('')}
+          </section>
+        `;
+      }
+
+      // ৩. মালিক ট্যাব: ভাড়া ও সময়সূচি সেটিংস
+      function renderOwnerSettings() {
+        const turf = getTurfById(ui.ownerTurfId);
+        const closedOnOwnerDate = isTurfClosedOnDate(turf, ui.ownerDate);
+
+        return `
+          ${renderOwnerNav()}
+
+          <section class="bg-white border border-emerald-200 rounded-2xl p-4 shadow-sm space-y-4">
+            <div>
+              <label for="settingsTurfSelect" class="block text-xs font-semibold text-emerald-950 mb-1">টার্ফ নির্বাচন করুন</label>
+              <select id="settingsTurfSelect" class="w-full px-3 py-2.5 rounded-xl bg-emerald-50/50 border border-emerald-200 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-600">
+                ${state.turfs
+                  .map((t) => `<option value="${esc(t.id)}" ${t.id === turf.id ? 'selected' : ''}>${esc(t.name)} (${esc(t.area)})</option>`)
+                  .join('')}
+              </select>
+            </div>
+
+            <form id="ownerSettingsForm" novalidate class="space-y-3.5">
+              <div>
+                <label for="offPeakRateInput" class="block text-sm font-semibold text-slate-800 mb-1">অফ-পিক ভাড়া (টাকা / ঘণ্টা)</label>
+                <input
+                  id="offPeakRateInput"
+                  type="number"
+                  min="100"
+                  value="${esc(turf.offPeakRate)}"
+                  class="w-full px-3.5 py-3 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                />
+              </div>
+
+              <div>
+                <label for="peakRateInput" class="block text-sm font-semibold text-slate-800 mb-1">পিক আওয়ার ভাড়া (টাকা / ঘণ্টা)</label>
+                <input
+                  id="peakRateInput"
+                  type="number"
+                  min="100"
+                  value="${esc(turf.peakRate)}"
+                  class="w-full px-3.5 py-3 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                />
+              </div>
+
+              <div>
+                <label for="advancePercentInput" class="block text-sm font-semibold text-slate-800 mb-1">অগ্রিম জমার হার (%)</label>
+                <input
+                  id="advancePercentInput"
+                  type="number"
+                  min="5"
+                  max="100"
+                  value="${esc(turf.advancePercent)}"
+                  class="w-full px-3.5 py-3 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                />
+              </div>
+
+              <div class="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-2.5">
+                <label for="settingsCloseDateInput" class="block text-xs font-semibold text-emerald-950">নির্দিষ্ট দিনের বুকিং বন্ধ / চালু</label>
+                <input
+                  id="settingsCloseDateInput"
+                  type="date"
+                  value="${esc(ui.ownerDate)}"
+                  class="w-full px-3 py-2.5 rounded-xl bg-white border border-emerald-200 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                />
+                <label class="flex items-center gap-2.5 cursor-pointer pt-1">
+                  <input
+                    id="dayClosedCheckbox"
+                    type="checkbox"
+                    ${closedOnOwnerDate ? 'checked' : ''}
+                    class="w-5 h-5 rounded accent-emerald-700"
+                  />
+                  <span class="text-sm font-semibold text-slate-800">এই তারিখে বুকিং বন্ধ রাখুন</span>
+                </label>
+              </div>
+
+              <p id="settingsFormError" class="hidden text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2.5"></p>
+
+              <button
+                type="submit"
+                class="w-full py-3.5 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold shadow-sm transition"
+              >
+                পরিবর্তন সংরক্ষণ করুন
+              </button>
+            </form>
+          </section>
+        `;
+      }
+
+      // পুরো ভিউ রেন্ডার ও ইভেন্ট বাইন্ড করা
+      function render() {
+        updateHeaderUI();
+
+        if (ui.role === 'player') {
+          if (ui.playerScreen === 'list') mainContent.innerHTML = renderPlayerList();
+          else if (ui.playerScreen === 'finder') mainContent.innerHTML = renderPlayerFinder();
+          else if (ui.playerScreen === 'detail') mainContent.innerHTML = renderPlayerDetail();
+          else if (ui.playerScreen === 'booking') mainContent.innerHTML = renderPlayerBooking();
+          else mainContent.innerHTML = renderPlayerReceipt();
+        } else {
+          if (ui.ownerTab === 'requests') mainContent.innerHTML = renderOwnerRequests();
+          else if (ui.ownerTab === 'board') mainContent.innerHTML = renderOwnerBoard();
+          else mainContent.innerHTML = renderOwnerSettings();
+        }
+
+        bindDynamicEvents();
+      }
+
+      // ডায়নামিক এলিমেন্টগুলোর ইভেন্ট লিসেনার যুক্ত করা
+      function bindDynamicEvents() {
+        // খেলোয়াড় ভিউয়ের স্ক্রিন নেভিগেশন
+        mainContent.querySelectorAll('[data-player-nav]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            ui.playerScreen = btn.getAttribute('data-player-nav');
+            render();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          });
+        });
+
+        // মালিক ভিউয়ের ট্যাব নেভিগেশন
+        mainContent.querySelectorAll('[data-owner-tab]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            ui.ownerTab = btn.getAttribute('data-owner-tab');
+            render();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          });
+        });
+
+        // তালিকা স্ক্রিনের এলাকা ও খেলার ধরন ফিল্টার
+        const filterAreaSelect = document.getElementById('filterAreaSelect');
+        if (filterAreaSelect) {
+          filterAreaSelect.addEventListener('change', (e) => {
+            ui.filterArea = e.target.value;
+            render();
+          });
+        }
+        const filterSportSelect = document.getElementById('filterSportSelect');
+        if (filterSportSelect) {
+          filterSportSelect.addEventListener('change', (e) => {
+            ui.filterSport = e.target.value;
+            render();
+          });
+        }
+
+        // টার্ফের ৭ দিনের শিডিউল বিস্তারিত খোলা
+        mainContent.querySelectorAll('[data-open-turf]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            ui.selectedTurfId = btn.getAttribute('data-open-turf');
+            ui.selectedSlotId = null;
+            ui.playerScreen = 'detail';
+            render();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          });
+        });
+
+        // ৭ দিনের বার থেকে তারিখ নির্বাচন (তালিকা ও ডিটেইল স্ক্রিন)
+        mainContent.querySelectorAll('[data-list-date]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            ui.selectedDate = btn.getAttribute('data-list-date');
+            render();
+          });
+        });
+        mainContent.querySelectorAll('[data-detail-date]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            ui.selectedDate = btn.getAttribute('data-detail-date');
+            ui.selectedSlotId = null;
+            render();
+          });
+        });
+
+        // সরাসরি নির্দিষ্ট টার্ফ, তারিখ ও স্লট নিয়ে বুকিং ফর্মে যাওয়া
+        mainContent.querySelectorAll('[data-quick-book-turf]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const turfId = btn.getAttribute('data-quick-book-turf');
+            const dateStr = btn.getAttribute('data-quick-book-date');
+            const slotId = btn.getAttribute('data-quick-book-slot');
+            if (getSlotStatus(turfId, dateStr, slotId) !== 'খালি') {
+              showToast('এই স্লটটি ইতোমধ্যেই বুক বা লক হয়ে গেছে।', 'error');
+              render();
+              return;
+            }
+            ui.selectedTurfId = turfId;
+            ui.selectedDate = dateStr;
+            ui.selectedSlotId = slotId;
+            ui.playerScreen = 'booking';
+            render();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          });
+        });
+
+        // "কখন কোন টার্ফ ফ্রি" স্ক্রিনের কন্ট্রোলগুলো
+        mainContent.querySelectorAll('[data-finder-date]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            ui.finderDate = btn.getAttribute('data-finder-date');
+            render();
+          });
+        });
+        const finderSlotSelect = document.getElementById('finderSlotSelect');
+        if (finderSlotSelect) {
+          finderSlotSelect.addEventListener('change', (e) => {
+            ui.finderSlotId = e.target.value;
+            render();
+          });
+        }
+        const finderAreaSelect = document.getElementById('finderAreaSelect');
+        if (finderAreaSelect) {
+          finderAreaSelect.addEventListener('change', (e) => {
+            ui.finderArea = e.target.value;
+            render();
+          });
+        }
+        const finderSportSelect = document.getElementById('finderSportSelect');
+        if (finderSportSelect) {
+          finderSportSelect.addEventListener('change', (e) => {
+            ui.finderSport = e.target.value;
+            render();
+          });
+        }
+
+        // খেলোয়াড়ের তারিখ পরিবর্তন
+        const playerDateInput = document.getElementById('playerDateInput');
+        if (playerDateInput) {
+          playerDateInput.addEventListener('change', (e) => {
+            if (e.target.value) {
+              ui.selectedDate = e.target.value;
+              ui.selectedSlotId = null;
+              render();
+            }
+          });
+        }
+
+        // খালি স্লট নির্বাচন
+        mainContent.querySelectorAll('[data-pick-slot]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const slotId = btn.getAttribute('data-pick-slot');
+            const current = getSlotStatus(ui.selectedTurfId, ui.selectedDate, slotId);
+            if (current !== 'খালি') {
+              showToast('এই স্লটটি আর খালি নেই। অন্য সময় বেছে নিন।', 'error');
+              render();
+              return;
+            }
+            ui.selectedSlotId = slotId;
+            ui.playerScreen = 'booking';
+            render();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          });
+        });
+
+        // বুকিং ফর্ম সাবমিট
+        const bookingForm = document.getElementById('bookingForm');
+        if (bookingForm) {
+          bookingForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const nameVal = document.getElementById('playerNameInput').value.trim();
+            const phoneVal = document.getElementById('playerPhoneInput').value.trim();
+            const trxVal = document.getElementById('trxIdInput').value.trim().toUpperCase();
+            const errEl = document.getElementById('bookingFormError');
+
+            if (!nameVal || !phoneVal || !trxVal) {
+              errEl.textContent = 'অনুগ্রহ করে নাম, মোবাইল নম্বর এবং ট্রানজেকশন আইডির সব ঘর পূরণ করুন।';
+              errEl.classList.remove('hidden');
+              return;
+            }
+
+            const turf = getTurfById(ui.selectedTurfId);
+            const slot = SLOTS.find((s) => s.id === ui.selectedSlotId);
+            if (!slot || isTurfClosedOnDate(turf, ui.selectedDate) || getSlotStatus(turf.id, ui.selectedDate, slot.id) !== 'খালি') {
+              errEl.textContent = 'দুঃখিত, এই স্লটটি ইতোমধ্যেই বুক বা লক হয়ে গেছে। অনুগ্রহ করে অন্য স্লট বাছাই করুন।';
+              errEl.classList.remove('hidden');
+              return;
+            }
+
+            const { totalFare, advanceAmount, advancePercent } = calculateSlotFare(turf, slot);
+            const code = `TB-${toBn(state.nextBookingNumber)}`;
+            state.nextBookingNumber += 1;
+
+            // স্লটটি "অপেক্ষমাণ" অবস্থায় লক করা
+            state.slotStatuses[slotKey(turf.id, ui.selectedDate, slot.id)] = 'অপেক্ষমাণ';
+            state.bookings.unshift({
+              code,
+              turfId: turf.id,
+              date: ui.selectedDate,
+              slotId: slot.id,
+              slotLabel: slot.label,
+              totalFare,
+              advanceAmount,
+              advancePercent,
+              playerName: nameVal,
+              playerPhone: phoneVal,
+              trxId: trxVal,
+              status: 'যাচাই চলছে',
+              cancelReason: '',
+              createdAt: 'এইমাত্র জমা হয়েছে',
+            });
+
+            saveState();
+            ui.lastCreatedCode = code;
+            ui.receiptSearch = code;
+            ui.selectedSlotId = null;
+            ui.playerScreen = 'receipt';
+            showToast(`বুকিং অনুরোধ জমা হয়েছে! কোড: ${code}`);
+            render();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          });
+        }
+
+        // রসিদ সার্চ
+        const receiptSearchBtn = document.getElementById('receiptSearchBtn');
+        const receiptSearchInput = document.getElementById('receiptSearchInput');
+        if (receiptSearchBtn && receiptSearchInput) {
+          const doSearch = () => {
+            ui.receiptSearch = receiptSearchInput.value.trim();
+            render();
+          };
+          receiptSearchBtn.addEventListener('click', doSearch);
+          receiptSearchInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') doSearch();
+          });
+        }
+        const receiptClearBtn = document.getElementById('receiptClearBtn');
+        if (receiptClearBtn) {
+          receiptClearBtn.addEventListener('click', () => {
+            ui.receiptSearch = '';
+            render();
+          });
+        }
+
+        // মালিক স্লট বোর্ড: টার্ফ ও তারিখ পরিবর্তন
+        const ownerTurfSelect = document.getElementById('ownerTurfSelect');
+        if (ownerTurfSelect) {
+          ownerTurfSelect.addEventListener('change', (e) => {
+            ui.ownerTurfId = e.target.value;
+            render();
+          });
+        }
+        const ownerDateInput = document.getElementById('ownerDateInput');
+        if (ownerDateInput) {
+          ownerDateInput.addEventListener('change', (e) => {
+            if (e.target.value) {
+              ui.ownerDate = e.target.value;
+              render();
+            }
+          });
+        }
+
+        // মালিক স্লট বোর্ড: এক ট্যাপে খালি <-> অফলাইন বুকড
+        mainContent.querySelectorAll('[data-owner-toggle-slot]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const slotId = btn.getAttribute('data-owner-toggle-slot');
+            const key = slotKey(ui.ownerTurfId, ui.ownerDate, slotId);
+            const current = state.slotStatuses[key] || 'খালি';
+            if (current === 'খালি') {
+              state.slotStatuses[key] = 'অফলাইন বুকড';
+              saveState();
+              showToast('স্লটটি অফলাইন বুকড হিসেবে বন্ধ করা হয়েছে।');
+              render();
+            } else if (current === 'অফলাইন বুকড') {
+              delete state.slotStatuses[key];
+              saveState();
+              showToast('স্লটটি আবার খালি করা হয়েছে।');
+              render();
+            }
+          });
+        });
+
+        // মালিক বুকিং অনুরোধ: নিশ্চিত করুন (স্লট স্বয়ংক্রিয়ভাবে লক/ফিলাপ হয়ে যাবে)
+        mainContent.querySelectorAll('[data-approve-booking]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const code = btn.getAttribute('data-approve-booking');
+            const booking = state.bookings.find((b) => b.code === code);
+            if (!booking) return;
+            booking.status = 'নিশ্চিত';
+            booking.cancelReason = '';
+            state.slotStatuses[slotKey(booking.turfId, booking.date, booking.slotId)] = 'বুকড';
+            saveState();
+            showToast(`${code} কনফার্ম হয়েছে—স্লট স্বয়ংক্রিয়ভাবে বুকড (লক) হয়ে গেছে।`);
+            render();
+          });
+        });
+
+        // মালিক বুকিং অনুরোধ: কারণ লিখে বাতিল করুন
+        mainContent.querySelectorAll('[data-reject-booking]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const code = btn.getAttribute('data-reject-booking');
+            const booking = state.bookings.find((b) => b.code === code);
+            if (!booking) return;
+
+            const result = await openModal({
+              title: 'বুকিং অনুরোধ বাতিল করুন',
+              message: `${booking.playerName} (${code}) এর অনুরোধ বাতিল করলে স্লটটি পুনরায় খালি হয়ে যাবে।`,
+              confirmText: 'বাতিল নিশ্চিত করুন',
+              cancelText: 'ফিরে যান',
+              danger: true,
+              requireInput: true,
+              inputLabel: 'বাতিলের কারণ',
+              inputPlaceholder: 'যেমন: ট্রানজেকশন আইডি মেলেনি',
+            });
+
+            if (!result.confirmed) return;
+            booking.status = 'বাতিল';
+            booking.cancelReason = result.value;
+            delete state.slotStatuses[slotKey(booking.turfId, booking.date, booking.slotId)];
+            saveState();
+            showToast(`${code} বাতিল করা হয়েছে এবং স্লট আবার খালি হয়েছে।`, 'warning');
+            render();
+          });
+        });
+
+        // মালিক সেটিংস: টার্ফ ও তারিখ সিঙ্ক
+        const settingsTurfSelect = document.getElementById('settingsTurfSelect');
+        if (settingsTurfSelect) {
+          settingsTurfSelect.addEventListener('change', (e) => {
+            ui.ownerTurfId = e.target.value;
+            render();
+          });
+        }
+        const settingsCloseDateInput = document.getElementById('settingsCloseDateInput');
+        if (settingsCloseDateInput) {
+          settingsCloseDateInput.addEventListener('change', (e) => {
+            if (e.target.value) {
+              ui.ownerDate = e.target.value;
+              render();
+            }
+          });
+        }
+
+        // মালিক সেটিংস ফর্ম সেভ
+        const ownerSettingsForm = document.getElementById('ownerSettingsForm');
+        if (ownerSettingsForm) {
+          ownerSettingsForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const offPeakRaw = document.getElementById('offPeakRateInput').value.trim();
+            const peakRaw = document.getElementById('peakRateInput').value.trim();
+            const advRaw = document.getElementById('advancePercentInput').value.trim();
+            const closeDate = document.getElementById('settingsCloseDateInput').value;
+            const isClosed = document.getElementById('dayClosedCheckbox').checked;
+            const errEl = document.getElementById('settingsFormError');
+
+            const offPeak = Number(offPeakRaw);
+            const peak = Number(peakRaw);
+            const adv = Number(advRaw);
+
+            if (!offPeakRaw || !peakRaw || !advRaw || !closeDate) {
+              errEl.textContent = 'অনুগ্রহ করে ভাড়া, অগ্রিমের হার এবং তারিখের সব ঘর পূরণ করুন।';
+              errEl.classList.remove('hidden');
+              return;
+            }
+            if (offPeak < 100 || peak < 100 || adv < 5 || adv > 100) {
+              errEl.textContent = 'ভাড়া কমপক্ষে ১০০ টাকা এবং অগ্রিমের হার ৫% থেকে ১০০%-এর মধ্যে হতে হবে।';
+              errEl.classList.remove('hidden');
+              return;
+            }
+
+            const turf = getTurfById(ui.ownerTurfId);
+            turf.offPeakRate = Math.round(offPeak);
+            turf.peakRate = Math.round(peak);
+            turf.advancePercent = Math.round(adv);
+            if (!Array.isArray(turf.closedDates)) turf.closedDates = [];
+
+            if (isClosed) {
+              if (!turf.closedDates.includes(closeDate)) turf.closedDates.push(closeDate);
+            } else {
+              turf.closedDates = turf.closedDates.filter((d) => d !== closeDate);
+            }
+
+            saveState();
+            showToast('ভাড়া ও সময়সূচি সেটিংস সফলভাবে সংরক্ষিত হয়েছে।');
+            render();
+          });
+        }
+      }
+
+      // রোল সুইচার ইভেন্ট
+      rolePlayerBtn.addEventListener('click', () => {
+        ui.role = 'player';
+        render();
+      });
+      roleOwnerBtn.addEventListener('click', () => {
+        ui.role = 'owner';
+        render();
+      });
+
+      // ডেমো ডেটা রিসেট ইভেন্ট
+      resetDemoBtn.addEventListener('click', async () => {
+        const res = await openModal({
+          title: 'নমুনা ডেটা রিসেট করবেন?',
+          message: 'এতে আপনার করা সব পরীক্ষামূলক বুকিং ও স্লটের পরিবর্তন মুছে গিয়ে শুরুর ডেমো ডেটা ফিরে আসবে।',
+          confirmText: 'হ্যাঁ, রিসেট করুন',
+          cancelText: 'থাক',
+          danger: true,
+        });
+        if (!res.confirmed) return;
+        state = createInitialState();
+        ui.selectedTurfId = state.turfs[0].id;
+        ui.ownerTurfId = state.turfs[0].id;
+        ui.selectedDate = getDateStr(0);
+        ui.ownerDate = getDateStr(0);
+        ui.selectedSlotId = null;
+        ui.receiptSearch = '';
+        ui.lastCreatedCode = '';
+        saveState();
+        showToast('ডেমো ডেটা শুরুতে ফিরিয়ে নেওয়া হয়েছে।');
+        render();
+      });
+
+      // প্রথম রেন্ডার
+      render();
+    })();
+  </script>
+</body>
+</html>
